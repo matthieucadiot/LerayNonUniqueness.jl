@@ -1,35 +1,92 @@
-# LerayNonUniqueness.jl
+# Computer-assisted proof of non-uniqueness for the axi-symmetric swirl-free Navier–Stokes equations
 
-Code, spline data and certification records for *On the non-uniqueness of solutions of the axi-symmetric swirl-free Navier–Stokes equations, II*, by Matthieu Cadiot, Alexandru Ionescu, Hao Jia and Stan Palasek. [Paper on arXiv](https://arxiv.org/abs/2611.27984) · [Versioned downloads](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/tag/paper-v1-2611)
+- [Introduction](#introduction)
+- [Code and interval data](#code-and-interval-data)
+- [Utilisation](#utilisation)
+- [License and citation](#license-and-citation)
 
-The clean computation finished on 26 November 2026 with Julia 1.12.3. It certified the numerical bounds used in the paper, including all 58 responses, the original Gershgorin inequalities for all 15 matrix cases and the final contraction estimates. The response sweep covered 57,725,138 parent cells in 67,682 columns. The final verifier reports `all_checks_passed = true`. [Results for Tables 1–5](TABLES.md) · [Original final report](verification.toml)
+## Introduction
 
-## Choose a download
+This Julia code accompanies *On the non-uniqueness of solutions of the axi-symmetric swirl-free Navier-Stokes equations, II*, by Matthieu Cadiot, Alexandru Ionescu, Hao Jia and Stan Palasek. [arXiv:2611.27984v1](https://arxiv.org/abs/2611.27984v1)
 
-| What you want to do | Download | Compressed size |
-| --- | --- | ---: |
-| Check the recorded results for every table | [Certification evidence](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/download/paper-v1-2611/certification-evidence.zip) | 73.9 MiB |
-| Obtain the fixed spline and spectral inputs or rerun the complete proof | [Clean proof code and inputs](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/download/paper-v1-2611/Proof_Float64_Clean_2611.zip) | 321.2 MiB |
-| Inspect the four approximate profile fields in NumPy or reproduce the nonlinear and eigenpair solves | [Profile construction](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/download/paper-v1-2611/profile-construction.zip) | 41.6 MiB |
-| Reassemble the earlier 6 November residual calculation from its 804 original column records | [Historical residual certification](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/download/paper-v1-2611/certification-1.zip) | 4.5 MiB |
+The code computes the rigorous bounds used to construct a forward self-similar solution and verify its linear instability. Starting from B-spline approximations of the stationary profile and its unstable eigenmode, it bounds the residuals on the spline cells and in the exterior region. It also verifies the coercivity inequalities and bounds the auxiliary responses used to control the inverses. The final contraction inequalities certify the existence of the corrected profile and eigenpair.
 
-The evidence download stands alone for the Python check. The clean proof download stands alone for recomputation once the pinned software is installed. For the optional historical replay, also extract the clean proof download so that both calculations can use the same interval spline file. [Archive checksums](SHA256SUMS)
+## Code and interval data
 
-## Check the evidence
+`Main.jl` runs the computations in the following files.
 
-With Python 3.11 or later, run the following from the directory containing the downloaded evidence ZIP.
+| Files | Computation |
+| --- | --- |
+| [`Residual/`](Residual/) | Local B-spline polynomials, residuals, exterior expansions and profile bounds for Tables 1 and 3. |
+| [`Coercivity/Responses/`](Coercivity/Responses/) | Bounds for the 26 odd and 32 even functionals and their responses in Table 2. |
+| [`Coercivity/Matrices/`](Coercivity/Matrices/) | Pointwise coefficient bounds for Proposition 4.21, complementary spectral gaps and the Gershgorin inequalities for the 15 cases in Table 4. |
+| [`Eigenfunctions/`](Eigenfunctions/) | Interval verification of the 207 nonconstant modes and nine constant modes in Appendix A and Table 5. |
+| [`Verification.jl`](Verification.jl) | Final checks of the certificates and the seven closing inequalities, evaluated using exact rational arithmetic. |
+
+The `data/` directory contains the fixed JLD2 inputs for the proof.
+
+- `data/Profile/Interval_data.jld2` contains the knots and interval coefficients of the four profile and eigenmode fields.
+- `data/responses_odd.jld2`, `data/responses_even.jld2` and the two `functionals_*.jld2` files contain the auxiliary response splines and the selected functionals.
+- `data/Proposition_4_21_inputs.jld2` and `data/Coercivity/` contain the inputs for the cell and matrix computations, the outward-rounded Float64 coefficients and the fixed weighted responses.
+- `data/Eigenfunctions/` and `data/Eigenfunctions_normalized.jld2` contain the approximate eigenpairs and the normalized coefficients used by the functionals.
+- `data/Proof_parameters.jld2` contains the exact selective weights and the list of columns refined at junctions.
+
+## Utilisation
+
+When running from a GitHub checkout, download `LerayNonUniqueness-data.zip` and extract it in the directory containing `Main.jl`. The archive supplies the complete `data/` directory. [Download the JLD2 inputs](https://github.com/matthieucadiot/LerayNonUniqueness.jl/releases/download/julia-proof-data/LerayNonUniqueness-data.zip)
+
+Use Julia 1.12.3 and run the following commands from the directory containing `Main.jl`.
 
 ```sh
-unzip -q certification-evidence.zip
-python3 certification-evidence/verify_evidence.py
+julia --project=. --startup-file=no -e 'using Pkg; Pkg.instantiate()'
+julia --project=. --startup-file=no --threads=auto Main.jl
 ```
 
-The checker verifies the final report against its recorded SHA-256, checks the original result files linked from that report, and compares the recorded response bounds, matrix margins and rational closing estimates with their targets. The Julia table reader exposes the interval values in the underlying certificates. To inspect the numerical methods in a browser, start with [the final acceptance code](proof/scripts/clean_final.jl). For the Julia environments, a small numerical example, and instructions for a fresh full run, see [the quickstart](QUICKSTART.md).
+The project pins IntervalArithmetic for interval calculations, RadiiPolynomial for sequence and polynomial operations, Arblib for the Bessel functions in Appendix A, and JLD2 for the input and output files. [Project.toml](Project.toml) and [Manifest.toml](Manifest.toml)
 
-## Locate the splines
+The code saves checkpoints in `results/` by default. To resume, repeat the command with the same results directory. To start a fresh run, pass a new results directory as the first argument to `Main.jl`.
 
-Within the clean proof ZIP, `data/Profile/Interval_data.jld2` contains the knots and the four coefficient arrays for the approximate stationary profile and its unstable eigenmode. The optional profile construction ZIP provides the original double-double coefficients in two NumPy files, together with the numerical solver, seed and interval-conversion code. Rebuilding the interval file from those NumPy outputs with Julia 1.12.3 reproduced every numerical byte of the published input. The only byte that differed in the file was the Julia patch version in the writer’s header (1.12.4 in the original).
+A successful run writes `results/Verification.jld2`. The `report` entry records the certification status and the seven closing comparisons. The component certificates are in the `residual/`, `coercivity/` and `eigenfunctions/` subdirectories of the results directory. In a Julia session started with `julia --project=.`, read the final status with
 
-The auxiliary Table 2 response splines are in `data/responses_odd.jld2` and `data/responses_even.jld2`. The proof uses `data/Coercivity/Fixed_weighted_responses.jld2` together with the exact selective factors and the fixed input data. The clean code checks the relationship between the supplied responses and their weighted form. The profile-construction solver generates the stationary profile and its unstable eigenpair. The 58 auxiliary responses are supplied as fixed inputs for verification. [Input inventory](proof/data/README.txt) · [Selective factors](proof/data/Coercivity/selected_factors.tsv)
+```julia
+using JLD2
+report = load("results/Verification.jld2", "report")
+report["all_checks_passed"]
+```
 
-The final run identity is `2d9cec66690641fa88a3aac70215c5cb`. Its verification report has SHA-256 `42fc3d336755a2c10b9d1338ba298e66bc86b7b1cbe8a3be32451b2703292104`.
+### Running on a cluster
+
+The response computation covers 57,725,138 parent cells. The original run used up to 12 simultaneous workers, each with 32 cores and 48 GiB of memory.
+
+Use the same Julia environment and the same absolute path to the shared results directory in every job. For example, the first stage of a 12-lane run starts with the following command for lane 1.
+
+```sh
+julia --project=. --startup-file=no --threads=32 Main.jl /path/to/results base 1 12 6600
+```
+
+Run the stages in this order. Each worker stage takes a lane number, the total number of lanes and an optional time budget in seconds. Run one job per lane and wait for all lanes to finish before starting the next stage.
+
+| Arguments after the results directory | Jobs | Computation |
+| --- | --- | --- |
+| `base LANE LANES [SECONDS]` | One per lane | Eigenmodes, step-potential boxes and residual columns. |
+| `assemble_base` | One job | Assemble the eigenmode, box and residual certificates. |
+| `main LANE LANES [SECONDS]` | One per lane | Coefficient bounds, matrices and response columns. |
+| `final` | One job | Assemble the remaining bounds and run the final checks. |
+
+If a worker exits with status `75`, restart it with the same results directory, stage, lane number and lane count.
+
+## License and citation
+
+The code is available under the MIT license. The license text is included in `Main.jl`. If you use the code or data, please cite the paper.
+
+```bibtex
+@misc{cadiot2026nonuniqueness,
+  author        = {Cadiot, Matthieu and Ionescu, Alexandru and Jia, Hao and Palasek, Stan},
+  title         = {On the non-uniqueness of solutions of the axi-symmetric swirl-free {Navier-Stokes} equations, {II}},
+  year          = {2026},
+  eprint        = {2611.27984},
+  archivePrefix = {arXiv},
+  primaryClass = {math.AP},
+  url           = {https://arxiv.org/abs/2611.27984}
+}
+```
